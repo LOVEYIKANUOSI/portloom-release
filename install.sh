@@ -133,6 +133,20 @@ fetch_url() {
   fi
 }
 
+validate_config() {
+  local cfg="$1" env_name=""
+  if [[ -f "$cfg" ]]; then
+    env_name="$(awk -F'"' '/^[[:space:]]*token_env[[:space:]]*=/{print $2; exit}' "$cfg" 2>/dev/null || true)"
+  fi
+  if [[ "$env_name" =~ ^[A-Za-z_][A-Za-z0-9_]*$ && -z "${!env_name:-}" ]]; then
+    # 面板 token 由 systemd 的 EnvironmentFile 注入；安装阶段校验配置只需确认
+    # token_env 指向的环境变量存在，用占位值即可（不把真实 token 放进环境/命令行）。
+    env "${env_name}=portloom-config-check" "$bin_tmp" check --config "$cfg" >/dev/null
+  else
+    "$bin_tmp" check --config "$cfg" >/dev/null
+  fi
+}
+
 uninstall_portloom() {
   if command -v systemctl >/dev/null 2>&1; then
     systemctl disable --now portloom >/dev/null 2>&1 || true
@@ -405,7 +419,7 @@ EOF
   fi
 
   # 用新二进制校验将要使用的配置；不通过则不改动系统
-  "$bin_tmp" check --config "$config_to_use" >/dev/null || die "配置校验失败，未修改系统。请检查 ${config_to_use}"
+  validate_config "$config_to_use" || die "配置校验失败，未修改系统。请检查 ${config_to_use}"
 
   # 安装用户、目录与文件（二进制/配置采用覆盖前写临时文件再 rename）
   if ! id portloom >/dev/null 2>&1; then

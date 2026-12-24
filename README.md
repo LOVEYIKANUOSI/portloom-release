@@ -121,6 +121,12 @@ sudo bash install.sh --uninstall --purge
 
 `--panel-url / --forwarder-id / --token-file` 会生成面板模式配置，并把 token 写入 `/etc/portloom/portloom.env`（`0640 root:portloom`）；systemd 通过 `EnvironmentFile` 读取 `PORTLOOM_TOKEN`。不要把 token 写在命令行参数、URL 或公开配置里。
 
+面板模式下手动校验配置前需先加载环境文件：
+
+```bash
+sudo bash -c 'set -a; . /etc/portloom/portloom.env; set +a; portloom check --config /etc/portloom/config.toml'
+```
+
 ## 运行与监听
 
 | 模式 | 匹配依据 | 说明 |

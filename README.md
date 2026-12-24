@@ -8,14 +8,22 @@
 
 ## 一键安装
 
+推荐（jsDelivr 镜像，通常比 GitHub raw 更快；固定当前版本 `v0.1.0`）：
+
+```bash
+bash <(curl -Ls https://cdn.jsdelivr.net/gh/LOVEYIKANUOSI/portloom-release@v0.1.0/install.sh)
+```
+
+备用（GitHub raw）：
+
 ```bash
 bash <(curl -Ls https://raw.githubusercontent.com/LOVEYIKANUOSI/portloom-release/main/install.sh)
 ```
 
-或：
+或者管道给 `sudo`：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/LOVEYIKANUOSI/portloom-release/main/install.sh | sudo bash
+curl -fsSL https://cdn.jsdelivr.net/gh/LOVEYIKANUOSI/portloom-release@v0.1.0/install.sh | sudo bash
 ```
 
 脚本以 root 运行，自动完成：

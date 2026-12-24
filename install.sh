@@ -125,9 +125,10 @@ need_cmd() {
 fetch_url() {
   local url="$1" out="$2"
   if command -v curl >/dev/null 2>&1; then
-    curl -fsSL --connect-timeout 10 --max-time 120 "$url" -o "$out"
+    # 源卡死时（连接建立但几乎无数据）在 30 秒内放弃并切下一个镜像，避免白等 2 分钟
+    curl -fsSL --connect-timeout 10 --max-time 120 --speed-limit 4096 --speed-time 30 "$url" -o "$out"
   elif command -v wget >/dev/null 2>&1; then
-    wget -q --timeout=20 --tries=1 -O "$out" "$url"
+    wget -q --timeout=20 --read-timeout=30 --tries=1 -O "$out" "$url"
   else
     die "需要 curl 或 wget 以下载文件"
   fi

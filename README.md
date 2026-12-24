@@ -20,7 +20,7 @@ curl -fsSL https://raw.githubusercontent.com/LOVEYIKANUOSI/portloom-release/main
 
 脚本以 root 运行，自动完成：
 
-1. 从本仓库 GitHub Releases 下载 `portloom-linux-amd64` 并校验 SHA-256（校验文件为 `portloom-linux-amd64.sha256`）；
+1. 从本仓库 `dist/`（raw.githubusercontent.com 镜像）下载 `portloom-linux-amd64` 并校验 SHA-256；若该源不可用会自动回退到 GitHub Releases 的同一资产（校验文件为 `portloom-linux-amd64.sha256`）；
 2. 创建非 root 系统用户 `portloom` 与目录 `/etc/portloom`、`/var/lib/portloom`；
 3. 安装 `/usr/local/bin/portloom` 与 systemd 服务 `portloom.service`；
 4. 首次安装且无配置时，写入一份 **0 条规则的基线配置** `/etc/portloom/config.toml` 并启动（服务已运行，但暂不监听端口）；

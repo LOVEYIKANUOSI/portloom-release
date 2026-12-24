@@ -4,3 +4,6 @@
 *.toml text eol=lf
 *.md text eol=lf
 *.rs text eol=lf
+*.sha256 text eol=lf
+dist/portloom-linux-amd64 binary
+dist/v*/portloom-linux-amd64 binary

@@ -125,9 +125,9 @@ need_cmd() {
 fetch_url() {
   local url="$1" out="$2"
   if command -v curl >/dev/null 2>&1; then
-    curl -fsSL --retry 3 --retry-delay 2 --connect-timeout 15 --max-time 300 "$url" -o "$out"
+    curl -fsSL --retry 2 --retry-delay 1 --connect-timeout 10 --max-time 120 "$url" -o "$out"
   elif command -v wget >/dev/null 2>&1; then
-    wget -q --timeout=30 --tries=3 -O "$out" "$url"
+    wget -q --timeout=20 --tries=2 -O "$out" "$url"
   else
     die "需要 curl 或 wget 以下载文件"
   fi
@@ -280,25 +280,56 @@ main() {
   tmp_dir="$(mktemp -d /tmp/portloom-install.XXXXXX)"
   trap 'rm -rf "$tmp_dir"' EXIT
 
-  local base_url asset expected_sha actual_sha bin_tmp
+  # 下载源：优先仓库 dist/（raw.githubusercontent.com，通常比 github.com 更易直连），
+  # 失败后再尝试 GitHub Releases 资产；两个源都必须通过同一份 SHA-256 校验。
+  local raw_base="https://raw.githubusercontent.com/${REPO}/main"
+  local asset="portloom-linux-amd64"
+  local bin_tmp="${tmp_dir}/${asset}"
+  local -a sources=()
   if [[ "$VERSION" == "latest" ]]; then
-    base_url="https://github.com/${REPO}/releases/latest/download"
+    sources+=("${raw_base}/dist")
+    sources+=("https://github.com/${REPO}/releases/latest/download")
   else
-    base_url="https://github.com/${REPO}/releases/download/v${VERSION}"
+    sources+=("${raw_base}/dist/v${VERSION}")
+    sources+=("https://github.com/${REPO}/releases/download/v${VERSION}")
   fi
-  asset="portloom-linux-amd64"
-  bin_tmp="${tmp_dir}/${asset}"
-
-  log "下载 Portloom ${VERSION} (${asset}) ..."
-  fetch_url "${base_url}/${asset}" "$bin_tmp" || die "下载失败: ${base_url}/${asset}"
-  fetch_url "${base_url}/${asset}.sha256" "${tmp_dir}/${asset}.sha256" || die "下载校验文件失败: ${base_url}/${asset}.sha256"
-
-  expected_sha="$(awk 'NR==1 {print tolower($1)}' "${tmp_dir}/${asset}.sha256")"
-  [[ "$expected_sha" =~ ^[0-9a-f]{64}$ ]] || die "校验文件格式异常"
-  actual_sha="$(sha256sum "$bin_tmp" | awk '{print $1}')"
-  [[ "$expected_sha" == "$actual_sha" ]] || die "SHA-256 校验失败：期望 ${expected_sha}，实际 ${actual_sha}"
-  log "SHA-256 校验通过: ${actual_sha}"
-  chmod 0755 "$bin_tmp"
+  local fetched=0 src expected_sha actual_sha version_line
+  for src in "${sources[@]}"; do
+    log "下载 Portloom ${VERSION} (${asset}) ← ${src}"
+    rm -f "$bin_tmp" "${tmp_dir}/${asset}.sha256"
+    if ! fetch_url "${src}/${asset}" "$bin_tmp"; then
+      warn "下载失败，尝试下一个源"
+      continue
+    fi
+    if ! fetch_url "${src}/${asset}.sha256" "${tmp_dir}/${asset}.sha256"; then
+      warn "下载校验文件失败，尝试下一个源"
+      continue
+    fi
+    expected_sha="$(awk 'NR==1 {print tolower($1)}' "${tmp_dir}/${asset}.sha256" 2>/dev/null || true)"
+    if [[ ! "$expected_sha" =~ ^[0-9a-f]{64}$ ]]; then
+      warn "校验文件格式异常，尝试下一个源"
+      continue
+    fi
+    actual_sha="$(sha256sum "$bin_tmp" | awk '{print $1}')"
+    if [[ "$expected_sha" != "$actual_sha" ]]; then
+      warn "SHA-256 校验失败（期望 ${expected_sha}，实际 ${actual_sha}），尝试下一个源"
+      continue
+    fi
+    chmod 0755 "$bin_tmp"
+    version_line="$("$bin_tmp" version 2>/dev/null || true)"
+    if [[ -z "$version_line" ]]; then
+      warn "下载的二进制无法执行，尝试下一个源"
+      continue
+    fi
+    if [[ "$VERSION" != "latest" && "$version_line" != *"$VERSION"* ]]; then
+      warn "下载版本（${version_line}）与请求版本（${VERSION}）不符，尝试下一个源"
+      continue
+    fi
+    fetched=1
+    log "SHA-256 校验通过: ${actual_sha}（来源: ${src}）"
+    break
+  done
+  [[ "$fetched" -eq 1 ]] || die "下载 Portloom 失败：所有下载源均不可用或校验未通过"
   "$bin_tmp" version >/dev/null 2>&1 || die "二进制无法执行（需要 glibc Linux x86_64）"
 
   # 准备候选配置与可选 token env（暂不改动系统）

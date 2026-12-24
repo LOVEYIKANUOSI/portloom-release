@@ -14,10 +14,10 @@
 bash <(curl -Ls https://cdn.jsdelivr.net/gh/LOVEYIKANUOSI/portloom-release@v0.1.0/install.sh)
 ```
 
-备用（GitHub raw）：
+备用（GitHub raw，固定 `v0.1.0` 标签）：
 
 ```bash
-bash <(curl -Ls https://raw.githubusercontent.com/LOVEYIKANUOSI/portloom-release/main/install.sh)
+bash <(curl -Ls https://raw.githubusercontent.com/LOVEYIKANUOSI/portloom-release/v0.1.0/install.sh)
 ```
 
 或者管道给 `sudo`：

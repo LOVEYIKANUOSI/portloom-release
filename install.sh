@@ -276,9 +276,8 @@ main() {
     [[ "$CONFIG_URL" =~ ^https://[^[:space:]]+$ ]] || die "--config-url 必须是 https:// 地址"
   fi
 
-  local tmp_dir
   tmp_dir="$(mktemp -d /tmp/portloom-install.XXXXXX)"
-  trap 'rm -rf "$tmp_dir"' EXIT
+  trap 'rm -rf "${tmp_dir:-}"' EXIT
 
   # 下载源：优先仓库 dist/（raw.githubusercontent.com，通常比 github.com 更易直连），
   # 失败后再尝试 GitHub Releases 资产；两个源都必须通过同一份 SHA-256 校验。

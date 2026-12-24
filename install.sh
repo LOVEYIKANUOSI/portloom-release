@@ -125,9 +125,9 @@ need_cmd() {
 fetch_url() {
   local url="$1" out="$2"
   if command -v curl >/dev/null 2>&1; then
-    curl -fsSL --retry 2 --retry-delay 1 --connect-timeout 10 --max-time 120 "$url" -o "$out"
+    curl -fsSL --connect-timeout 10 --max-time 120 "$url" -o "$out"
   elif command -v wget >/dev/null 2>&1; then
-    wget -q --timeout=20 --tries=2 -O "$out" "$url"
+    wget -q --timeout=20 --tries=1 -O "$out" "$url"
   else
     die "需要 curl 或 wget 以下载文件"
   fi
@@ -279,17 +279,19 @@ main() {
   tmp_dir="$(mktemp -d /tmp/portloom-install.XXXXXX)"
   trap 'rm -rf "${tmp_dir:-}"' EXIT
 
-  # 下载源：优先仓库 dist/（raw.githubusercontent.com，通常比 github.com 更易直连），
-  # 失败后再尝试 GitHub Releases 资产；两个源都必须通过同一份 SHA-256 校验。
+  # 下载源：仓库 dist/ 的 raw 镜像 → jsDelivr 镜像 → GitHub Releases 资产；
+  # 每个源都必须通过同一份 SHA-256 校验，任一源超时/校验失败自动切换下一个。
   local raw_base="https://raw.githubusercontent.com/${REPO}/main"
   local asset="portloom-linux-amd64"
   local bin_tmp="${tmp_dir}/${asset}"
   local -a sources=()
   if [[ "$VERSION" == "latest" ]]; then
     sources+=("${raw_base}/dist")
+    sources+=("https://cdn.jsdelivr.net/gh/${REPO}@main/dist")
     sources+=("https://github.com/${REPO}/releases/latest/download")
   else
     sources+=("${raw_base}/dist/v${VERSION}")
+    sources+=("https://cdn.jsdelivr.net/gh/${REPO}@v${VERSION}/dist/v${VERSION}")
     sources+=("https://github.com/${REPO}/releases/download/v${VERSION}")
   fi
   local fetched=0 src expected_sha actual_sha version_line

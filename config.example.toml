@@ -1,0 +1,78 @@
+# Portloom 示例配置
+# 复制到 /etc/portloom/config.toml（0640 root:portloom）后编辑；
+# 修改后执行: portloom check --config /etc/portloom/config.toml && systemctl restart portloom
+#
+# 优先级：[forwarder] + [limits] + bind_host 始终来自本地文件。
+# 若设置 panel_url，首次成功拉取面板规则后会整体替换本地 [[rules]]；
+# [[rules]] 仍作为离线兜底。未设置 panel_url 时，[[rules]] 即全部规则。
+
+[forwarder]
+# 面板模式（可选）：
+# id = 12
+# panel_url = "https://panel.example.com"
+# token_env = "PORTLOOM_TOKEN"     # 推荐；token 放 /etc/portloom/portloom.env
+# poll_interval_sec = 10           # 1..3600
+bind_host = "0.0.0.0"              # "0.0.0.0" 仅 IPv4；"::" Linux dual-stack（IPv4+IPv6）
+# cache_dir = "/var/lib/portloom"  # last-good 配置与 status.json
+# status_file = "/var/lib/portloom/status.json"
+
+[limits]
+max_connections = 4096
+connect_timeout_ms = 5000
+handshake_timeout_ms = 5000
+idle_timeout_sec = 300
+max_sni_bytes = 16384
+max_udp_sessions = 2048
+udp_session_timeout_sec = 60
+dns_cache_ttl_sec = 60
+allow_private_targets = false      # 生产必须 false；仅隔离测试可临时设 true
+
+# ---------------------------------------------------------------------------
+# 本地规则示例（均默认 disabled；改 enabled = true 或删除该行后生效）
+# ---------------------------------------------------------------------------
+
+# 四层 TCP：原样转发任意 TCP 协议（SS / Trojan / VLESS / HTTPS 等）
+[[rules]]
+name = "example-l4-tcp"
+mode = "l4"
+protocol = "tcp"
+listen_port = 8443
+target_host = "203.0.113.10"
+target_port = 443
+proxy_protocol = true              # 可选：向上游发送 HAProxy PROXY v2（仅 TCP）
+enabled = false
+remark = "Example only; disabled by default"
+
+# 四层 UDP：同一 listen_port 只能有一条 UDP 规则
+[[rules]]
+name = "example-l4-udp"
+mode = "l4"
+protocol = "udp"
+listen_port = 8444
+target_host = "203.0.113.10"
+target_port = 443
+enabled = false
+
+# TLS SNI 透传：一个 443 监听可按域名分流；精确域名优先于单级通配 *.example.com
+# 注意：若访问域名已解析到本机入口，target_host 不能填同一个域名（会自回环）；
+#       请填真实源站 IP/主机名，或该域名背后的 CDN 回源主机名。
+[[rules]]
+name = "example-sni"
+mode = "sni"
+protocol = "tcp"
+listen_port = 443
+domains = ["files.example.com", "*.files.example.com"]
+target_host = "origin.example.com"  # 仅示例；替换为真实源站或 CDN 上游
+target_port = 443
+enabled = false
+
+# 同一 443 端口还可选配一条默认目标（未命中 domains 时使用）
+[[rules]]
+name = "example-sni-default"
+mode = "sni"
+protocol = "tcp"
+listen_port = 443
+is_default = true
+target_host = "203.0.113.20"
+target_port = 443
+enabled = false
